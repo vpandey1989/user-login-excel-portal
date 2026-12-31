@@ -282,21 +282,40 @@
     hideBanner('authFeedback');
   }
 
-  function switchPortalTab(tabId) {
+  const VALID_TABS = new Set(['overview', 'stocks', 'movers', 'mutualfunds', 'users']);
+
+  function getTabFromHash() {
+    const hash = String(window.location.hash || '').replace(/^#/, '').trim();
+    return VALID_TABS.has(hash) ? hash : 'overview';
+  }
+
+  function switchPortalTab(tabId, updateHash = true) {
     if (!getSession()) {
       showAuthView();
       return;
     }
-    state.activeTab = tabId;
+    const targetTab = VALID_TABS.has(tabId) ? tabId : 'overview';
+    state.activeTab = targetTab;
     document.querySelectorAll('.portal-tab').forEach((btn) => {
-      const active = btn.dataset.tab === tabId;
+      const active = btn.dataset.tab === targetTab;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', String(active));
     });
     document.querySelectorAll('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('is-hidden', panel.id !== `tab-${tabId}`);
+      panel.classList.toggle('is-hidden', panel.id !== `tab-${targetTab}`);
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (updateHash && window.location.hash !== `#${targetTab}`) {
+      try {
+        history.replaceState(null, '', `#${targetTab}`);
+      } catch {
+        // Ignore history restrictions in sandboxed iframes
+      }
+    }
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
   }
 
   function showAuthView() {
@@ -1370,15 +1389,52 @@
     });
   }
 
-  function renderAll() {
-    renderOverview();
-    populateSectorFilter();
+  function downloadSampleNseCsv() {
+    const headers = ['SYMBOL', 'COMPANY NAME', 'SECTOR', 'WEIGHT', 'LTP', '%CHNG', 'INDEX PTS'];
+    const rows = state.stocks.map((s) => ({
+      SYMBOL: s.symbol,
+      'COMPANY NAME': s.name,
+      SECTOR: s.sector,
+      WEIGHT: s.weight,
+      LTP: s.price,
+      '%CHNG': s.changePct,
+      'INDEX PTS': s.indexPts,
+    }));
+    exportRowsAsCsv(headers, rows, 'nse_sample_template.csv');
+    showBanner('portalFeedback', 'Downloaded nse_sample_template.csv. Edit or replace with NSE CSV data and upload anytime.', 'success');
+  }
+
+  function resetStockFilters() {
+    el('stockSearchInput').value = '';
+    el('stockSectorFilter').value = '';
+    el('stockMoveFilter').value = 'all';
+    el('stockCapFilter').value = 'all';
+    state.stockSort = { field: state.stocksMeta.hasWeight ? 'weight' : 'change', dir: 'desc' };
+    const sortKey = `${state.stockSort.field}_${state.stockSort.dir}`;
+    if (Array.from(el('stockSortSelect').options).some((o) => o.value === sortKey)) {
+      el('stockSortSelect').value = sortKey;
+    }
+    state.stockPage = 1;
     renderStocksTable();
-    renderMovers();
-    renderMutualFunds();
-    populateCalcFundSelect();
-    applySelectedFundToCalc();
-    renderUsersTab();
+  }
+
+  function runSafe(label, fn) {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`AccessLedger render error (${label}):`, err);
+    }
+  }
+
+  function renderAll() {
+    runSafe('overview', renderOverview);
+    runSafe('sectorFilter', populateSectorFilter);
+    runSafe('stocksTable', renderStocksTable);
+    runSafe('movers', renderMovers);
+    runSafe('mutualFunds', renderMutualFunds);
+    runSafe('calcSelect', populateCalcFundSelect);
+    runSafe('calcApply', applySelectedFundToCalc);
+    runSafe('usersTab', renderUsersTab);
   }
 
   // ================= AUTH HANDLERS =================
@@ -1579,6 +1635,11 @@
     document.querySelectorAll('.js-export-stocks').forEach((btn) => {
       btn.addEventListener('click', exportStocksExcel);
     });
+    document.querySelectorAll('.js-download-sample-nse').forEach((btn) => {
+      btn.addEventListener('click', downloadSampleNseCsv);
+    });
+    const resetFiltersBtn = el('resetStockFiltersBtn');
+    if (resetFiltersBtn) resetFiltersBtn.addEventListener('click', resetStockFilters);
 
     // Stocks filtering / sorting / paging
     ['stockSearchInput', 'stockSectorFilter', 'stockMoveFilter', 'stockCapFilter'].forEach((id) => {
@@ -1680,13 +1741,18 @@
     });
     el('addUserForm').addEventListener('submit', handleAddUserSubmit);
     el('autoDownloadToggle').addEventListener('change', (e) => saveMeta({ autoDownload: e.target.checked }));
+
+    window.addEventListener('hashchange', () => {
+      if (getSession()) switchPortalTab(getTabFromHash(), false);
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    loadSavedCustomNse();
+    runSafe('loadCustomNse', loadSavedCustomNse);
     bindEvents();
     const session = getSession();
     if (session && session.email) {
+      state.activeTab = getTabFromHash();
       showPortalView(session);
     } else {
       showAuthView();

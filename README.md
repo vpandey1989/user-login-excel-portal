@@ -1,14 +1,15 @@
-# AccessLedger — Login & Excel User Directory
+# AccessLedger — NSE Market Tracker, Mutual Funds & User Directory
 
-A login-first web portal hosted on GitHub Pages that lets users register, sign in, manage registered user details, and export/import records as a real Excel workbook (`users.xlsx`).
+A login-first, beginner-friendly web portal hosted on GitHub Pages that combines:
+1. **Login Gate & User Directory (`users.xlsx`)** — Salted SHA-256 hashed accounts stored in browser `localStorage`, with Excel export/import (`Users` and `LoginActivity` sheets).
+2. **NSE Market Overview** — KPIs, Nifty 50 reference snapshot (**31 Dec 2026**), Top 5 Gainers & Losers, beginner glossary, and sector performance bars.
+3. **All NSE Stocks Explorer** — Search, filter (sector, gainers/losers, size tier), sort, paginate, export to `nse_stocks.xlsx`, and **upload any official NSE CSV/Excel file** (e.g., from [nseindia.com/all-reports](https://www.nseindia.com/all-reports)) to track **all 2,000+ NSE-listed companies**.
+4. **High Gainers & Top Losers** — Side-by-side comparison ranked by **% Change** or **Valuation / Index Impact**.
+5. **Mutual Funds Explorer & Future Value Estimator** — 13 widely-tracked **AMFI Direct Plan – Growth** funds grouped by risk tier (`Low`, `Moderate`, `High`, `Very High`), with an optional **Refresh Live NAV** button (`api.mfapi.in`), Excel export (`mutual_funds.xlsx`), and an interactive **SIP / Lumpsum Calculator** showing Conservative, Expected, and Optimistic growth scenarios with a live SVG chart.
 
 **Live URL:** https://vpandey1989.github.io/user-login-excel-portal/
 
-## Features
-- **Login Gate First:** Users must sign in or create an account before accessing the user directory.
-- **Excel (`.xlsx`) Export & Import:** Exports a two-sheet workbook (`Users` and `LoginActivity`) using [SheetJS](https://sheetjs.com/), with CSV fallback if offline. Previously exported `.xlsx` files can be imported back to merge or restore users.
-- **Hashed Passwords Only:** Passwords are stored as salted SHA-256 hashes (via Web Crypto API) — plaintext passwords are never saved in browser storage or exported to Excel.
-- **User Directory Controls:** Search/filter, add users, delete non-active accounts, optional auto-download on new sign-ups, and recent login activity tracking.
-
-## Important Note on Storage
-Because GitHub Pages serves static files only, user details are stored in each visitor's browser (`localStorage`) until exported to `users.xlsx`. For a shared, server-side multi-user database or Excel file across devices, pair the frontend with a backend API or hosted database.
+## Important Disclaimers & Storage Notes
+- **Market Data:** Because NSE India blocks direct browser API requests on static websites, the starter dataset shows the 50 Nifty 50 companies as of **31 Dec 2026**. Upload a fresh NSE CSV/Excel file inside the app anytime to load the full market.
+- **Not Financial Advice:** Mutual fund lists and SIP/Lumpsum future valuation charts are **educational, illustrative estimates only** — not guaranteed returns or SEBI-registered investment advice.
+- **Client-Side Storage:** Because GitHub Pages serves static files only, user accounts and uploaded datasets live in your browser's `localStorage` until exported to `.xlsx`.
